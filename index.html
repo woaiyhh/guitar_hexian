@@ -1,0 +1,711 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>六弦吉他和弦查询</title>
+  <style>
+    :root {
+      --bg: #f6f0e6;
+      --panel: rgba(255, 250, 244, 0.9);
+      --ink: #1f1b18;
+      --muted: #75685b;
+      --accent: #aa3a2a;
+      --accent-2: #d98d32;
+      --line: rgba(49, 37, 28, 0.18);
+      --shadow: 0 28px 70px rgba(54, 34, 18, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "PingFang SC", "Noto Sans SC", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(217, 141, 50, 0.24), transparent 32%),
+        radial-gradient(circle at top right, rgba(170, 58, 42, 0.18), transparent 28%),
+        linear-gradient(180deg, #f9f4ec 0%, #f0e6d6 52%, #efe5d3 100%);
+    }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.05;
+      background-image:
+        linear-gradient(0deg, transparent 24%, rgba(0, 0, 0, 0.9) 25%, transparent 26%),
+        linear-gradient(90deg, transparent 24%, rgba(0, 0, 0, 0.9) 25%, transparent 26%);
+      background-size: 8px 8px;
+      mix-blend-mode: multiply;
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 48px 0 70px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 38px 30px 32px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      border-radius: 28px;
+      background: linear-gradient(135deg, rgba(255, 248, 240, 0.92), rgba(250, 241, 228, 0.82));
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -10%;
+      top: -40%;
+      width: 320px;
+      height: 320px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(217, 141, 50, 0.32), transparent 70%);
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 9em;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.2rem, 4.4vw, 4.4rem);
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+    }
+
+    .intro {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.7;
+    }
+
+    .search-panel {
+      position: relative;
+      z-index: 1;
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .search-panel input {
+      width: 100%;
+      border: 1px solid rgba(61, 42, 30, 0.18);
+      border-radius: 18px;
+      padding: 18px 22px;
+      font-size: 1.06rem;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .search-panel input:focus {
+      outline: none;
+      border-color: rgba(170, 58, 42, 0.45);
+      box-shadow: 0 0 0 4px rgba(170, 58, 42, 0.1);
+    }
+
+    .search-panel button {
+      border: 0;
+      border-radius: 18px;
+      padding: 18px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fffaf3;
+      background: linear-gradient(135deg, var(--accent), #7e2519);
+      cursor: pointer;
+      box-shadow: 0 16px 30px rgba(126, 37, 25, 0.28);
+    }
+
+    .hint-row {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chip {
+      border: 1px solid rgba(61, 42, 30, 0.12);
+      border-radius: 999px;
+      padding: 8px 12px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease;
+    }
+
+    .chip:hover {
+      transform: translateY(-1px);
+      border-color: rgba(170, 58, 42, 0.34);
+    }
+
+    .results-shell {
+      margin-top: 54px;
+      display: grid;
+      justify-items: center;
+    }
+
+    .status {
+      min-height: 26px;
+      color: var(--muted);
+      font-size: 0.98rem;
+      text-align: center;
+    }
+
+    .results {
+      margin-top: 18px;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 300px));
+      gap: 24px;
+      justify-content: center;
+    }
+
+    .card {
+      width: 100%;
+      padding: 22px 20px 18px;
+      border-radius: 24px;
+      border: 1px solid rgba(70, 49, 33, 0.12);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.04em;
+    }
+
+    .voicing-tag {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .meta {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .diagram {
+      margin: 18px auto 10px;
+      width: 190px;
+      height: 236px;
+      display: block;
+    }
+
+    .tones {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .empty {
+      max-width: 660px;
+      padding: 28px;
+      border-radius: 24px;
+      border: 1px dashed rgba(71, 47, 29, 0.22);
+      text-align: center;
+      color: var(--muted);
+      background: rgba(255, 252, 247, 0.52);
+    }
+
+    @media (max-width: 760px) {
+      main {
+        width: min(100vw - 20px, 1180px);
+        padding-top: 24px;
+      }
+
+      .hero {
+        padding: 28px 18px 22px;
+      }
+
+      .search-panel {
+        grid-template-columns: 1fr;
+      }
+
+      .search-panel button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="grain"></div>
+  <main>
+    <section class="hero">
+      <h1>六弦吉他和弦图搜索</h1>
+      <p class="intro">
+        输入和弦名后，页面会在下方中央给出标准六弦吉他和弦图。支持常见与扩展写法，
+        例如 <strong>Gsus4</strong>、<strong>F6</strong>、<strong>Bb</strong>、<strong>Bm7b5</strong>、
+        <strong>Cmaj7</strong>、<strong>D9</strong>、<strong>Aadd9</strong>。
+      </p>
+
+      <form class="search-panel" id="searchForm">
+        <input
+          id="searchInput"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="输入和弦，例如：Gsus4、F6、Bb、Em7、Cmaj7、D/F#"
+        />
+        <button type="submit">生成和弦图</button>
+      </form>
+
+      <div class="hint-row" id="hintRow">
+        <button class="chip" type="button" data-fill="Gsus4">Gsus4</button>
+        <button class="chip" type="button" data-fill="F6">F6</button>
+        <button class="chip" type="button" data-fill="Bb">Bb</button>
+        <button class="chip" type="button" data-fill="Bm7b5">Bm7b5</button>
+        <button class="chip" type="button" data-fill="Cmaj7">Cmaj7</button>
+        <button class="chip" type="button" data-fill="D/F#">D/F#</button>
+      </div>
+    </section>
+
+    <section class="results-shell">
+      <div class="status" id="statusText"></div>
+      <div class="results" id="results"></div>
+    </section>
+  </main>
+
+  <script>
+    const NOTE_TO_PC = {
+      C: 0, "B#": 0,
+      "C#": 1, Db: 1,
+      D: 2,
+      "D#": 3, Eb: 3,
+      E: 4, Fb: 4,
+      F: 5, "E#": 5,
+      "F#": 6, Gb: 6,
+      G: 7,
+      "G#": 8, Ab: 8,
+      A: 9,
+      "A#": 10, Bb: 10,
+      B: 11, Cb: 11
+    };
+
+    const PC_TO_NAME_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const STANDARD_TUNING = [4, 9, 2, 7, 11, 4];
+
+    const CHORD_PATTERNS = [
+      { names: ["maj13", "M13"], intervals: [0, 4, 7, 11, 2, 9] },
+      { names: ["m13", "min13"], intervals: [0, 3, 7, 10, 2, 9] },
+      { names: ["13"], intervals: [0, 4, 7, 10, 2, 9] },
+      { names: ["maj11", "M11"], intervals: [0, 4, 7, 11, 2, 5] },
+      { names: ["m11", "min11"], intervals: [0, 3, 7, 10, 2, 5] },
+      { names: ["11"], intervals: [0, 4, 7, 10, 2, 5] },
+      { names: ["maj9", "M9"], intervals: [0, 4, 7, 11, 2] },
+      { names: ["m9", "min9"], intervals: [0, 3, 7, 10, 2] },
+      { names: ["6/9", "69", "add6add9"], intervals: [0, 4, 7, 9, 2] },
+      { names: ["m6/9", "min69"], intervals: [0, 3, 7, 9, 2] },
+      { names: ["9"], intervals: [0, 4, 7, 10, 2] },
+      { names: ["madd9", "minadd9"], intervals: [0, 3, 7, 2] },
+      { names: ["add9", "add2"], intervals: [0, 4, 7, 2] },
+      { names: ["maj7#11", "M7#11"], intervals: [0, 4, 7, 11, 6] },
+      { names: ["maj7", "M7", "Δ7"], intervals: [0, 4, 7, 11] },
+      { names: ["mmaj7", "minmaj7", "mM7"], intervals: [0, 3, 7, 11] },
+      { names: ["m7b5", "ø", "ø7", "halfdim"], intervals: [0, 3, 6, 10] },
+      { names: ["dim7", "o7"], intervals: [0, 3, 6, 9] },
+      { names: ["dim", "o"], intervals: [0, 3, 6] },
+      { names: ["aug", "+"], intervals: [0, 4, 8] },
+      { names: ["7#9"], intervals: [0, 4, 7, 10, 3] },
+      { names: ["7b9"], intervals: [0, 4, 7, 10, 1] },
+      { names: ["7#5"], intervals: [0, 4, 8, 10] },
+      { names: ["7b5"], intervals: [0, 4, 6, 10] },
+      { names: ["7sus4"], intervals: [0, 5, 7, 10] },
+      { names: ["7sus2"], intervals: [0, 2, 7, 10] },
+      { names: ["sus4", "sus"], intervals: [0, 5, 7] },
+      { names: ["sus2"], intervals: [0, 2, 7] },
+      { names: ["maj6", "M6", "6"], intervals: [0, 4, 7, 9] },
+      { names: ["m6", "min6"], intervals: [0, 3, 7, 9] },
+      { names: ["maj"], intervals: [0, 4, 7] },
+      { names: ["min", "m", "-"], intervals: [0, 3, 7] },
+      { names: ["7"], intervals: [0, 4, 7, 10] },
+      { names: ["m7", "min7"], intervals: [0, 3, 7, 10] },
+      { names: ["5"], intervals: [0, 7] },
+      { names: [""], intervals: [0, 4, 7] }
+    ];
+
+    const form = document.getElementById("searchForm");
+    const input = document.getElementById("searchInput");
+    const statusText = document.getElementById("statusText");
+    const results = document.getElementById("results");
+    const hintRow = document.getElementById("hintRow");
+
+    function normalizeSymbol(text) {
+      return text
+        .trim()
+        .replace(/♯/g, "#")
+        .replace(/♭/g, "b")
+        .replace(/\s+/g, "");
+    }
+
+    function parseQuery(query) {
+      return query
+        .split(/[\s,，、]+/)
+        .map(normalizeSymbol)
+        .filter(Boolean);
+    }
+
+    function parseChordSymbol(symbol) {
+      const normalized = normalizeSymbol(symbol);
+      const slashParts = normalized.split("/");
+      const main = slashParts[0];
+      const bassText = slashParts[1] || null;
+
+      const rootMatch = main.match(/^([A-Ga-g])([#b]?)(.*)$/);
+      if (!rootMatch) {
+        return null;
+      }
+
+      const rootName = rootMatch[1].toUpperCase() + (rootMatch[2] || "");
+      const suffixRaw = (rootMatch[3] || "").replace(/[()]/g, "");
+      const suffix = suffixRaw.trim();
+
+      if (!(rootName in NOTE_TO_PC)) {
+        return null;
+      }
+
+      const bassName = bassText ? formatNoteName(bassText) : null;
+      if (bassText && !(bassName in NOTE_TO_PC)) {
+        return null;
+      }
+
+      const pattern = CHORD_PATTERNS.find((entry) => entry.names.includes(suffix));
+      if (!pattern) {
+        return null;
+      }
+
+      const rootPc = NOTE_TO_PC[rootName];
+      const bassPc = bassName ? NOTE_TO_PC[bassName] : null;
+      const chordPcs = [...new Set(pattern.intervals.map((interval) => (rootPc + interval) % 12))];
+      const toneNames = pattern.intervals.map((interval) => PC_TO_NAME_SHARP[(rootPc + interval) % 12]);
+
+      return {
+        symbol: normalized,
+        rootName,
+        rootPc,
+        bassPc,
+        suffix,
+        intervals: pattern.intervals,
+        chordPcs,
+        toneNames
+      };
+    }
+
+    function formatNoteName(text) {
+      if (!text) {
+        return text;
+      }
+
+      const clean = text.trim().replace(/♯/g, "#").replace(/♭/g, "b");
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }
+
+    function buildCandidates(chord, windowStart) {
+      const span = 4;
+      return STANDARD_TUNING.map((openPc) => {
+        const frets = [];
+        if (chord.chordPcs.includes(openPc)) {
+          frets.push(0);
+        }
+
+        for (let fret = Math.max(1, windowStart); fret <= windowStart + span; fret += 1) {
+          const pc = (openPc + fret) % 12;
+          if (chord.chordPcs.includes(pc)) {
+            frets.push(fret);
+          }
+        }
+
+        return [-1, ...frets];
+      });
+    }
+
+    function voicingPitchClasses(voicing) {
+      return voicing
+        .map((fret, index) => (fret >= 0 ? (STANDARD_TUNING[index] + fret) % 12 : null))
+        .filter((pc) => pc !== null);
+    }
+
+    function lowestSoundingPc(voicing) {
+      for (let i = 0; i < voicing.length; i += 1) {
+        if (voicing[i] >= 0) {
+          return (STANDARD_TUNING[i] + voicing[i]) % 12;
+        }
+      }
+      return null;
+    }
+
+    function voicingScore(chord, voicing) {
+      const positiveFrets = voicing.filter((fret) => fret > 0);
+      const minFret = positiveFrets.length ? Math.min(...positiveFrets) : 0;
+      const maxFret = positiveFrets.length ? Math.max(...positiveFrets) : 0;
+      const span = positiveFrets.length ? maxFret - minFret : 0;
+      const sounding = voicing.filter((fret) => fret >= 0).length;
+      const openCount = voicing.filter((fret) => fret === 0).length;
+      const muteCount = voicing.filter((fret) => fret === -1).length;
+      const pcs = voicingPitchClasses(voicing);
+      const distinct = new Set(pcs);
+      const lowestPc = lowestSoundingPc(voicing);
+
+      let score = 0;
+      score += minFret * 4;
+      score += span * 4;
+      score += muteCount * 2;
+      score -= openCount * 1.6;
+      score -= sounding * 0.25;
+      score += (chord.chordPcs.length - distinct.size) * 8;
+
+      if (lowestPc === chord.rootPc) {
+        score -= 6;
+      } else if (lowestPc === chord.bassPc) {
+        score -= 4;
+      } else {
+        score += 3;
+      }
+
+      const rootHits = pcs.filter((pc) => pc === chord.rootPc).length;
+      if (rootHits === 0) {
+        score += 40;
+      }
+
+      return score;
+    }
+
+    function searchVoicings(chord) {
+      const found = [];
+      const seen = new Set();
+
+      for (let windowStart = 0; windowStart <= 9; windowStart += 1) {
+        const candidates = buildCandidates(chord, windowStart);
+
+        function walk(index, current) {
+          if (index === 6) {
+            const sounding = current.filter((fret) => fret >= 0).length;
+            if (sounding < 4) {
+              return;
+            }
+
+            const pcs = voicingPitchClasses(current);
+            const distinct = new Set(pcs);
+            const lowestPc = lowestSoundingPc(current);
+
+            if (!distinct.has(chord.rootPc)) {
+              return;
+            }
+
+            if (distinct.size < Math.min(3, chord.chordPcs.length)) {
+              return;
+            }
+
+            if (chord.bassPc !== null && lowestPc !== chord.bassPc) {
+              return;
+            }
+
+            const positiveFrets = current.filter((fret) => fret > 0);
+            if (positiveFrets.length) {
+              const minFret = Math.min(...positiveFrets);
+              const maxFret = Math.max(...positiveFrets);
+              if (maxFret - minFret > 4) {
+                return;
+              }
+            }
+
+            const key = current.join(",");
+            if (seen.has(key)) {
+              return;
+            }
+
+            seen.add(key);
+            found.push({
+              frets: [...current],
+              score: voicingScore(chord, current)
+            });
+            return;
+          }
+
+          const remaining = 6 - index - 1;
+          const sounding = current.filter((fret) => fret >= 0).length;
+          if (sounding + remaining + 1 < 4) {
+            return;
+          }
+
+          for (const fret of candidates[index]) {
+            current.push(fret);
+            walk(index + 1, current);
+            current.pop();
+          }
+        }
+
+        walk(0, []);
+      }
+
+      found.sort((a, b) => a.score - b.score);
+      return found.slice(0, 6);
+    }
+
+    function fretLabel(voicing) {
+      const positiveFrets = voicing.filter((fret) => fret > 0);
+      const minFret = positiveFrets.length ? Math.min(...positiveFrets) : 1;
+      return minFret > 4 ? `${minFret}fr` : "Open";
+    }
+
+    function renderDiagram(voicing, title) {
+      const positiveFrets = voicing.filter((fret) => fret > 0);
+      const minFret = positiveFrets.length ? Math.min(...positiveFrets) : 1;
+      const maxFret = positiveFrets.length ? Math.max(...positiveFrets) : 4;
+      const baseFret = minFret > 4 ? minFret : 1;
+      const totalFrets = 5;
+      const stringXs = [22, 54, 86, 118, 150, 182];
+      const fretYs = [34, 72, 110, 148, 186, 224];
+
+      let svg = `
+        <svg class="diagram" viewBox="0 0 204 246" role="img" aria-label="${title}">
+          <rect x="0" y="0" width="204" height="246" rx="26" fill="rgba(255,255,255,0.52)"></rect>
+          <text x="102" y="20" text-anchor="middle" font-size="13" fill="#75685b">${baseFret > 1 ? `${baseFret} fret` : "Nut / Open"}</text>
+      `;
+
+      for (let i = 0; i < 6; i += 1) {
+        svg += `<line x1="${stringXs[i]}" y1="34" x2="${stringXs[i]}" y2="224" stroke="rgba(31,27,24,0.76)" stroke-width="${i === 0 || i === 5 ? 2.4 : 1.5}" />`;
+      }
+
+      for (let i = 0; i < totalFrets; i += 1) {
+        const y = fretYs[i];
+        const width = baseFret === 1 && i === 0 ? 6 : 1.6;
+        svg += `<line x1="22" y1="${y}" x2="182" y2="${y}" stroke="rgba(31,27,24,0.78)" stroke-width="${width}" />`;
+      }
+
+      for (let i = 0; i < voicing.length; i += 1) {
+        const fret = voicing[i];
+        const x = stringXs[i];
+
+        if (fret === -1) {
+          svg += `<text x="${x}" y="18" text-anchor="middle" font-size="16" fill="#aa3a2a">×</text>`;
+        } else if (fret === 0) {
+          svg += `<text x="${x}" y="18" text-anchor="middle" font-size="16" fill="#2f7a4d">○</text>`;
+        } else {
+          const localFret = baseFret > 1 ? fret - baseFret + 1 : fret;
+          const y = 34 + (localFret - 0.5) * 38;
+          svg += `<circle cx="${x}" cy="${y}" r="10" fill="#1f1b18"></circle>`;
+        }
+      }
+
+      svg += "</svg>";
+      return svg;
+    }
+
+    function renderEmpty(message) {
+      results.innerHTML = `<div class="empty">${message}</div>`;
+    }
+
+    function renderCards(chords) {
+      results.innerHTML = "";
+      const fragments = [];
+
+      chords.forEach((chord) => {
+        const voicings = searchVoicings(chord);
+
+        if (!voicings.length) {
+          fragments.push(`
+            <article class="card">
+              <h2>${chord.symbol}</h2>
+              <div class="voicing-tag">没有找到合适指型</div>
+              <p class="tones">这个和弦已成功识别，但在当前生成规则里没有得到足够稳定的六弦按法。</p>
+            </article>
+          `);
+          return;
+        }
+
+        voicings.slice(0, 3).forEach((item, index) => {
+          const title = `${chord.symbol} 和弦图 ${index + 1}`;
+          fragments.push(`
+            <article class="card">
+              <h2>${chord.symbol}</h2>
+              <div class="voicing-tag">指型 ${index + 1}</div>
+              ${renderDiagram(item.frets, title)}
+              <div class="meta">
+                <span>位置：${fretLabel(item.frets)}</span>
+                <span>按法：${item.frets.map((fret) => fret === -1 ? "x" : fret).join(" ")}</span>
+              </div>
+              <div class="tones">音组成：${chord.toneNames.join(" · ")}</div>
+            </article>
+          `);
+        });
+      });
+
+      results.innerHTML = fragments.join("");
+    }
+
+    function handleSearch(rawValue) {
+      const tokens = parseQuery(rawValue);
+
+      if (!tokens.length) {
+        statusText.textContent = "输入一个或多个和弦名后，这里会显示和弦图。";
+        renderEmpty("支持写法：C、Cm、C7、Cmaj7、Cm7、Csus4、Cadd9、C6、Cm7b5、Bb、F#、D/F# 等。");
+        return;
+      }
+
+      const parsed = [];
+      const failed = [];
+
+      tokens.forEach((token) => {
+        const chord = parseChordSymbol(token);
+        if (chord) {
+          parsed.push(chord);
+        } else {
+          failed.push(token);
+        }
+      });
+
+      if (!parsed.length) {
+        statusText.textContent = "没有识别到可生成的和弦。";
+        renderEmpty(`未识别：${failed.join("、")}。请检查拼写，例如使用 Bb、F#、Gsus4、Bm7b5、Cmaj7。`);
+        return;
+      }
+
+      statusText.textContent =
+        failed.length
+          ? `已生成 ${parsed.length} 个和弦，未识别 ${failed.length} 个：${failed.join("、")}`
+          : `已生成 ${parsed.length} 个和弦的六弦指型。`;
+
+      renderCards(parsed);
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleSearch(input.value);
+    });
+
+    hintRow.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-fill]");
+      if (!button) {
+        return;
+      }
+
+      input.value = button.dataset.fill;
+      handleSearch(input.value);
+    });
+
+    input.value = "Gsus4 F6 Bb";
+    handleSearch(input.value);
+  </script>
+</body>
+</html>
